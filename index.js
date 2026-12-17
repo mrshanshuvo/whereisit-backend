@@ -5,6 +5,7 @@ const jwt = require("jsonwebtoken");
 const cors = require("cors");
 const cookieParser = require("cookie-parser");
 const admin = require("firebase-admin");
+const { canModifyInventoryItem } = require("./lib/authorization");
 require("dotenv").config();
 
 const app = express();
@@ -616,11 +617,8 @@ app.patch("/inventory/:id", protect, async (req, res) => {
       return res.status(404).json({ message: "Item not found" });
     }
 
-    // Ownership check (skip in development for testing)
-    if (
-      process.env.NODE_ENV !== "development" &&
-      item.contactEmail !== req.user.email
-    ) {
+    // Ownership check (enforced across all environments; admins permitted)
+    if (!canModifyInventoryItem(item, req.user)) {
       return res.status(403).json({ message: "Not authorized" });
     }
 
@@ -911,11 +909,8 @@ app.delete("/inventory/:id", protect, async (req, res) => {
       return res.status(404).json({ message: "Item not found" });
     }
 
-    // Check if the user owns the item
-    if (
-      (!item.userId || item.userId.toString() !== req.user._id.toString()) &&
-      item.contactEmail !== req.user.email
-    ) {
+    // Check if the user owns the item (or is admin)
+    if (!canModifyInventoryItem(item, req.user)) {
       return res
         .status(403)
         .json({ message: "Not authorized to delete this item" });
